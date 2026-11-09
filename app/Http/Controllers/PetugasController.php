@@ -19,10 +19,6 @@ class PetugasController extends Controller
     // PEMINJAMAN
     // ============================================
 
-    /**
-     * Menampilkan daftar pengajuan peminjaman.
-     * Support filter (dropdown) & sort (dropdown).
-     */
     public function indexPeminjaman(Request $request)
     {
         $filter = $request->input('filter', 'semua');
@@ -36,10 +32,6 @@ class PetugasController extends Controller
         return view('petugas.peminjaman.index', compact('peminjamans', 'filter', 'sort'));
     }
 
-    /**
-     * Menyetujui peminjaman.
-     * Opsi B: Siapa cepat dia dapat — validasi stok real-time.
-     */
     public function setujuiPeminjaman($id)
     {
         DB::beginTransaction();
@@ -104,10 +96,6 @@ class PetugasController extends Controller
         }
     }
 
-    /**
-     * Menolak peminjaman (FITUR BARU).
-     * Cuma petugas, alasan wajib diisi.
-     */
     public function tolakPeminjaman(Request $request, $id)
     {
         $request->validate([
@@ -152,7 +140,7 @@ class PetugasController extends Controller
     }
 
     // ============================================
-    // PENGEMBALIAN (SAMA KAYAK SEBELUMNYA)
+    // PENGEMBALIAN
     // ============================================
 
     public function prosesPengembalian(Request $request, $peminjamanId)
@@ -160,6 +148,7 @@ class PetugasController extends Controller
         $request->validate([
             'kondisi_kembali' => 'required|string',
             'denda_kerusakan' => 'nullable|integer|min:0',
+            'catatan_kondisi' => 'nullable|string|max:500',
         ]);
 
         DB::beginTransaction();
@@ -200,6 +189,7 @@ class PetugasController extends Controller
                 'denda_terlambat'  => $dendaTerlambat,
                 'denda_kerusakan'  => $dendaKerusakan,
                 'total_denda'      => $totalDenda,
+                'catatan_kondisi'  => $request->catatan_kondisi,
                 'petugas_id'       => auth()->id(),
             ]);
 
@@ -236,8 +226,14 @@ class PetugasController extends Controller
         return view('petugas.pengembalian.form', compact('peminjaman'));
     }
 
-    public function verifikasiPengembalian($id)
+    public function verifikasiPengembalian(Request $request, $id)
     {
+        $request->validate([
+            'kondisi_kembali' => 'required|in:Baik,Rusak,Perbaikan',
+            'denda_kerusakan' => 'nullable|integer|min:0',
+            'catatan_kondisi' => 'nullable|string|max:500',
+        ]);
+
         DB::beginTransaction();
         try {
             $peminjaman = Peminjaman::with('detailPinjam')
@@ -258,7 +254,9 @@ class PetugasController extends Controller
                 $dendaTerlambat = $selisihHari * self::DENDA_PER_HARI;
             }
 
-            $statusBaru = $tglKembali->gt($tglKembaliPlan) ? 'telat' : 'dikembalikan';
+            $dendaKerusakan = $request->denda_kerusakan ?? 0;
+            $totalDenda     = $dendaTerlambat + $dendaKerusakan;
+            $statusBaru     = $tglKembali->gt($tglKembaliPlan) ? 'telat' : 'dikembalikan';
 
             $peminjaman->update(['status' => $statusBaru]);
 
@@ -271,23 +269,24 @@ class PetugasController extends Controller
             Pengembalian::create([
                 'peminjaman_id'    => $peminjaman->id,
                 'tgl_kembali'      => now(),
-                'kondisi_kembali'  => 'Baik',
+                'kondisi_kembali'  => $request->kondisi_kembali,
                 'denda_terlambat'  => $dendaTerlambat,
-                'denda_kerusakan'  => 0,
-                'total_denda'      => $dendaTerlambat,
+                'denda_kerusakan'  => $dendaKerusakan,
+                'total_denda'      => $totalDenda,
+                'catatan_kondisi'  => $request->catatan_kondisi,
                 'petugas_id'       => auth()->id(),
             ]);
 
             LogAktivitas::create([
                 'user_id'    => auth()->id(),
-                'aktivitas'  => 'Memverifikasi pengembalian peminjaman ID: ' . $peminjaman->id . ' (Status: ' . $statusBaru . ')',
+                'aktivitas'  => 'Memverifikasi pengembalian peminjaman ID: ' . $peminjaman->id . ' (Status: ' . $statusBaru . ', Denda: Rp ' . number_format($totalDenda, 0, ',', '.') . ')',
                 'modul'      => 'Pengembalian',
                 'aksi'       => 'Verify',
-                'ip_address' => request()->ip(),
+                'ip_address' => $request->ip(),
             ]);
 
             DB::commit();
-            return redirect()->back()->with('success', 'Pengembalian berhasil diverifikasi. Status: ' . $statusBaru);
+            return redirect()->back()->with('success', 'Pengembalian berhasil diverifikasi. Total Denda: Rp ' . number_format($totalDenda, 0, ',', '.'));
         } catch (\Exception $e) {
             DB::rollback();
             return redirect()->back()->with('error', 'Terjadi kesalahan: ' . $e->getMessage());
@@ -295,7 +294,7 @@ class PetugasController extends Controller
     }
 
     // ============================================
-    // LAPORAN (SAMA KAYAK SEBELUMNYA)
+    // LAPORAN
     // ============================================
 
     public function laporan(Request $request)

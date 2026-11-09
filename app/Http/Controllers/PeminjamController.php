@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Alat;
+use App\Models\Kategori; // WAJIB DITAMBAHKAN
 use App\Models\Peminjaman;
 use App\Models\DetailPinjam;
 use Carbon\Carbon;
@@ -12,15 +13,39 @@ use Exception;
 
 class PeminjamController extends Controller
 {
-    public function katalog()
+    public function katalog(Request $request)
     {
-        $alats = Alat::with('kategori')->where('stok', '>', 0)->get();
-        return view('peminjam.katalog', compact('alats'));
+        // 1. Tangkap Input
+        $search = $request->input('search');
+        $kategori_id = $request->input('kategori_id');
+
+        // 2. Query Dasar
+        $query = Alat::with('kategori')->where('stok', '>', 0);
+
+        // 3. Filter Search
+        if ($search) {
+            $query->where(function($q) use ($search) {
+                $q->where('nama_alat', 'like', '%' . $search . '%')
+                  ->orWhere('deskripsi', 'like', '%' . $search . '%');
+            });
+        }
+
+        // 4. Filter Kategori
+        if ($kategori_id) {
+            $query->where('kategori_id', $kategori_id);
+        }
+
+        // 5. Eksekusi
+        $alats = $query->latest()->get();
+        
+        // 6. Ambil Kategori untuk Dropdown
+        $kategoris = Kategori::all();
+
+        return view('peminjam.katalog', compact('alats', 'kategoris', 'search', 'kategori_id'));
     }
 
     public function ajukanPeminjaman(Request $request)
     {
-        // 1. Validasi dasar
         $request->validate([
             'tgl_kembali_plan' => 'required|date',
             'alat_id'          => 'required|array|min:1',
@@ -36,7 +61,6 @@ class PeminjamController extends Controller
             'jumlah.*.min'              => 'Jumlah alat minimal 1.',
         ]);
 
-        // 2. Validasi logika: tanggal kembali HARUS setelah tanggal pinjam
         $tglPinjam  = Carbon::now()->startOfDay();
         $tglKembali = Carbon::parse($request->tgl_kembali_plan)->startOfDay();
 
@@ -48,7 +72,6 @@ class PeminjamController extends Controller
 
         DB::beginTransaction();
         try {
-            // 3. Buat data peminjaman
             $peminjaman = Peminjaman::create([
                 'user_id'          => auth()->id(),
                 'tgl_pinjam'       => $tglPinjam->toDateString(),
@@ -56,16 +79,13 @@ class PeminjamController extends Controller
                 'status'           => 'diajukan',
             ]);
 
-            // 4. Simpan detail alat + cek stok
             foreach ($request->alat_id as $index => $alatId) {
                 $jumlah = $request->jumlah[$index] ?? 0;
-
                 $alat = Alat::lockForUpdate()->find($alatId);
 
                 if (!$alat) {
                     throw new Exception("Alat dengan ID {$alatId} tidak ditemukan.");
                 }
-
                 if ($alat->stok < $jumlah) {
                     throw new Exception("Stok alat '{$alat->nama_alat}' tidak mencukupi. Sisa stok: {$alat->stok}, diminta: {$jumlah}.");
                 }

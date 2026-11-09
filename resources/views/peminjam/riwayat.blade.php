@@ -97,8 +97,8 @@
                     @if($item->status === 'ditolak' && $item->alasan_penolakan)
                         <tr class="row-alasan-tolak">
                             <td colspan="7">
-                                <div class="alasan-tolak-card">
-                                    <div class="alasan-header">
+                                <div class="alasan-tolak-card" style="border-left-color: #ff1744; background: rgba(255, 23, 68, 0.08);">
+                                    <div class="alasan-header" style="color: #ff8a80;">
                                         <span class="material-symbols-outlined">cancel</span>
                                         <strong>Pengajuan Ditolak</strong>
                                     </div>
@@ -109,6 +109,27 @@
                                             @if($item->ditolak_pada)
                                                 — {{ \Carbon\Carbon::parse($item->ditolak_pada)->format('d-m-Y H:i') }}
                                             @endif
+                                        </small>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    @endif
+
+                    {{-- BARIS BARU: Nampilin Catatan Kerusakan dari Petugas --}}
+                    @if(in_array($item->status, ['dikembalikan', 'telat']) && $item->pengembalian && $item->pengembalian->catatan_kondisi)
+                        <tr class="row-alasan-tolak">
+                            <td colspan="7">
+                                <div class="alasan-tolak-card" style="border-left-color: #d8c860; background: rgba(216, 200, 96, 0.08);">
+                                    <div class="alasan-header" style="color: #d8c860;">
+                                        <span class="material-symbols-outlined">build</span>
+                                        <strong>Catatan Kondisi dari Petugas</strong>
+                                    </div>
+                                    <p class="alasan-text" style="color: #ebe2c8;">{{ $item->pengembalian->catatan_kondisi }}</p>
+                                    <div class="alasan-meta">
+                                        <small>
+                                            Kondisi: <strong>{{ $item->pengembalian->kondisi_kembali }}</strong> 
+                                            | Denda Kerusakan: Rp {{ number_format($item->pengembalian->denda_kerusakan, 0, ',', '.') }}
                                         </small>
                                     </div>
                                 </div>

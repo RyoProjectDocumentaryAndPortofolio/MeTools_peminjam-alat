@@ -20,7 +20,49 @@
     </div>
 @endif
 
-<!-- Form -->
+<!-- ============================================ -->
+<!-- FORM SEARCH & FILTER (Terpisah dari Form Peminjaman) -->
+<!-- ============================================ -->
+<div class="filter-section">
+    <form action="{{ route('peminjam.katalog') }}" method="GET" class="filter-form">
+        
+        <!-- Input Pencarian -->
+        <div class="search-wrapper">
+            <span class="material-symbols-outlined search-icon">search</span>
+            <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama alat atau deskripsi..." class="search-input">
+            @if(request('search'))
+                <a href="{{ route('peminjam.katalog', ['kategori_id' => request('kategori_id')]) }}" class="clear-search">
+                    <span class="material-symbols-outlined">close</span>
+                </a>
+            @endif
+        </div>
+
+        <!-- Dropdown Kategori -->
+        <select name="kategori_id" class="filter-select">
+            <option value="">Semua Kategori</option>
+            @foreach($kategoris as $kat)
+                <option value="{{ $kat->id }}" {{ request('kategori_id') == $kat->id ? 'selected' : '' }}>
+                    {{ $kat->nama_kategori }}
+                </option>
+            @endforeach
+        </select>
+
+        <!-- Tombol -->
+        <button type="submit" class="btn-filter">
+            <span class="material-symbols-outlined">filter_list</span>
+            Terapkan
+        </button>
+
+        @if(request('search') || request('kategori_id'))
+            <a href="{{ route('peminjam.katalog') }}" class="btn-reset">
+                <span class="material-symbols-outlined">refresh</span>
+                Reset
+            </a>
+        @endif
+    </form>
+</div>
+
+<!-- Form Peminjaman -->
 <div class="katalog-card">
     <div class="katalog-header">
         <h3>
@@ -49,13 +91,11 @@
         <div class="alat-grid">
             @forelse($alats as $alat)
                 <div class="alat-card" data-stok="{{ $alat->stok }}">
-                    <!-- Checkbox -->
                     <label class="alat-checkbox-wrapper">
                         <input type="checkbox" name="alat_id[]" value="{{ $alat->id }}" class="alat-checkbox" data-stok="{{ $alat->stok }}">
                         <span class="checkmark"></span>
                     </label>
 
-                    <!-- Gambar -->
                     <div class="alat-image">
                         @if($alat->gambar)
                             <img src="{{ asset($alat->gambar) }}" alt="{{ $alat->nama_alat }}">
@@ -66,7 +106,6 @@
                         @endif
                     </div>
 
-                    <!-- Info -->
                     <div class="alat-info">
                         <span class="alat-kategori">{{ $alat->kategori->nama_kategori ?? '-' }}</span>
                         <h4 class="alat-nama">{{ $alat->nama_alat }}</h4>
@@ -82,7 +121,6 @@
                             </span>
                         </div>
 
-                        <!-- Jumlah -->
                         <div class="alat-jumlah">
                             <label>Jumlah:</label>
                             <input type="number" name="jumlah[]" class="form-input jumlah-input" min="1" max="{{ $alat->stok }}" value="1" disabled>
@@ -90,17 +128,23 @@
                     </div>
                 </div>
             @empty
-                <div class="empty-cell" style="grid-column: 1 / -1;">Belum ada alat yang tersedia.</div>
+                <div class="empty-cell" style="grid-column: 1 / -1;">
+                    <span class="material-symbols-outlined" style="font-size: 48px; color: #4a4737; margin-bottom: 10px; display:block;">search_off</span>
+                    <h3 style="color: #ebe2c8; margin-bottom: 4px;">Alat Tidak Ditemukan</h3>
+                    <p style="color: #96917e; font-size: 14px;">Coba gunakan kata kunci lain atau reset filter kategori.</p>
+                </div>
             @endforelse
         </div>
 
         <!-- Submit -->
+        @if($alats->count() > 0)
         <div class="form-actions">
             <button type="submit" class="btn-submit">
                 <span class="material-symbols-outlined">send</span>
                 Ajukan Peminjaman
             </button>
         </div>
+        @endif
     </form>
 </div>
 

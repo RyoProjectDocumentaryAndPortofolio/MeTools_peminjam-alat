@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use App\Models\User;
 
 class AuthController extends Controller
 {
@@ -58,4 +60,32 @@ class AuthController extends Controller
 
         return redirect()->route('login')->with('success', 'Anda telah logout.');
     }
+
+    //show
+    public function showRegisterForm(){
+        return view('auth.register');
+    }
+    //fungsi
+    public function register(Request $request){
+        //validasi
+        $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:users',
+            'password' => 'required|string|min:8|confirmed',
+        ]);
+
+        //create user
+        $user = User::create([
+            'name' => $request->name,
+            'email' => $request->email,
+            'password' => Hash::make($request->password),
+            'role' => 'peminjam',
+        ]);
+
+        Auth::login($user);
+
+        return redirect()->route('peminjam.katalog')->with('success', 'akun berhasil dibuat');
+
+    }
+
 }

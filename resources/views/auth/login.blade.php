@@ -120,8 +120,8 @@
                 <!-- Footer Links -->
                 <div class="login-footer">
                     <p>
-                        Require clearance?
-                        <a href="#">Request Access</a>
+                        belum ada akun
+                        <a href="{{ route('register')}}">daftar</a>
                     </p>
                 </div>
 

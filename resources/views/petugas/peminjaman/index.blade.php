@@ -133,24 +133,18 @@
                                     </button>
 
                                 @elseif($item->status == 'dipinjam')
-                                    <form action="{{ route('petugas.pengembalian.proses', $item->id) }}" method="POST" onsubmit="return confirm('Proses pengembalian alat ini?')">
-                                        @csrf
-                                        <input type="hidden" name="kondisi_kembali" value="Baik">
-                                        <input type="hidden" name="denda_kerusakan" value="0">
-                                        <button type="submit" class="btn-return">
-                                            <span class="material-symbols-outlined">swap_horiz</span>
-                                            Proses Kembali
-                                        </button>
-                                    </form>
+                                    <!-- Tombol Proses Kembali (Panggil Modal) -->
+                                    <button type="button" class="btn-return" onclick="openKembaliModal({{ $item->id }}, '{{ $item->user->name }}', 'proses')">
+                                        <span class="material-symbols-outlined">swap_horiz</span>
+                                        Proses Kembali
+                                    </button>
 
                                 @elseif($item->status == 'menunggu_verifikasi')
-                                    <form action="{{ route('petugas.verifikasi.kembali', $item->id) }}" method="POST">
-                                        @csrf
-                                        <button type="submit" class="btn-verify" onclick="return confirm('Verifikasi pengembalian alat ini?')">
-                                            <span class="material-symbols-outlined">verified</span>
-                                            Verifikasi
-                                        </button>
-                                    </form>
+                                    <!-- Tombol Verifikasi (Panggil Modal) -->
+                                    <button type="button" class="btn-verify" onclick="openKembaliModal({{ $item->id }}, '{{ $item->user->name }}', 'verifikasi')">
+                                        <span class="material-symbols-outlined">verified</span>
+                                        Verifikasi
+                                    </button>
 
                                 @elseif($item->status == 'ditolak')
                                     <span class="text-muted" title="{{ $item->alasan_penolakan }}">
@@ -175,7 +169,9 @@
     </div>
 </div>
 
-<!-- Modal Tolak -->
+<!-- ============================================ -->
+<!-- MODAL TOLAK PEMINJAMAN -->
+<!-- ============================================ -->
 <div id="tolakModal" class="modal-overlay" style="display:none;">
     <div class="modal-box">
         <div class="modal-header">
@@ -191,7 +187,7 @@
         <form id="tolakForm" method="POST" class="modal-body">
             @csrf
             <p class="modal-desc">
-                Tolak peminjaman dari <strong id="namaPeminjam"></strong>?
+                Tolak peminjaman dari <strong id="namaPeminjamTolak"></strong>?
             </p>
 
             <label for="alasan_penolakan">Alasan Penolakan <span class="required">*</span></label>
@@ -211,6 +207,61 @@
     </div>
 </div>
 
+<!-- ============================================ -->
+<!-- MODAL PENGEMBALIAN (KONDISI & DENDA) -->
+<!-- ============================================ -->
+<div id="kembaliModal" class="modal-overlay" style="display:none;">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3>
+                <span class="material-symbols-outlined">assignment_return</span>
+                <span id="titleKembali">Proses Pengembalian</span>
+            </h3>
+            <button type="button" class="modal-close" onclick="closeKembaliModal()">
+                <span class="material-symbols-outlined">close</span>
+            </button>
+        </div>
+
+        <form id="kembaliForm" method="POST" class="modal-body">
+            @csrf
+            <p class="modal-desc">
+                Peminjam: <strong id="namaPeminjamKembali"></strong>
+            </p>
+
+            <!-- Kondisi Alat -->
+            <div style="margin-bottom: 16px;">
+                <label for="kondisi_kembali" style="display:block; margin-bottom:6px;">Kondisi Alat <span class="required">*</span></label>
+                <select name="kondisi_kembali" id="kondisi_kembali" class="form-input" style="width:100%; padding:10px;" required>
+                    <option value="Baik">Baik</option>
+                    <option value="Rusak">Rusak</option>
+                    <option value="Perbaikan">Perbaikan</option>
+                </select>
+            </div>
+
+            <!-- Denda Kerusakan -->
+            <div style="margin-bottom: 16px;">
+                <label for="denda_kerusakan" style="display:block; margin-bottom:6px;">Denda Kerusakan (Rp)</label>
+                <input type="number" name="denda_kerusakan" id="denda_kerusakan" value="0" min="0" class="form-input" style="width:100%; padding:10px;">
+                <small class="form-hint">Isi 0 jika tidak ada kerusakan.</small>
+            </div>
+
+            <!-- Catatan Kondisi -->
+            <div style="margin-bottom: 16px;">
+                <label for="catatan_kondisi" style="display:block; margin-bottom:6px;">Catatan Kerusakan (Opsional)</label>
+                <textarea name="catatan_kondisi" id="catatan_kondisi" rows="3" class="form-input" style="width:100%; padding:10px;" placeholder="Contoh: Layar retak, tombol macet, dll."></textarea>
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" class="btn-cancel" onclick="closeKembaliModal()">Batal</button>
+                <button type="submit" class="btn-submit" style="padding: 10px 20px; font-size:14px;">
+                    <span class="material-symbols-outlined">save</span>
+                    Simpan Pengembalian
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 @endsection
 
 @push('styles')
@@ -219,9 +270,12 @@
 
 @push('scripts')
 <script>
+// ============================================
+// MODAL TOLAK
+// ============================================
 function openTolakModal(id, nama) {
     document.getElementById('tolakForm').action = `/petugas/peminjaman/${id}/tolak`;
-    document.getElementById('namaPeminjam').textContent = nama;
+    document.getElementById('namaPeminjamTolak').textContent = nama;
     document.getElementById('alasan_penolakan').value = '';
     document.getElementById('tolakModal').style.display = 'flex';
 }
@@ -230,9 +284,43 @@ function closeTolakModal() {
     document.getElementById('tolakModal').style.display = 'none';
 }
 
-// Tutup modal kalau klik overlay
 document.getElementById('tolakModal').addEventListener('click', function(e) {
     if (e.target === this) closeTolakModal();
+});
+
+
+// ============================================
+// MODAL KEMBALI / VERIFIKASI
+// ============================================
+function openKembaliModal(id, nama, tipe) {
+    // Tentukan URL action berdasarkan tipe (proses atau verifikasi)
+    // Sesuaikan dengan route di web.php kamu
+    let url = '';
+    let title = '';
+
+    if (tipe === 'proses') {
+        url = `/petugas/pengembalian/${id}`; // Route prosesPengembalian
+        title = 'Proses Pengembalian';
+    } else {
+        url = `/petugas/verifikasi-kembali/${id}`; // Route verifikasiPengembalian
+        title = 'Verifikasi Pengembalian';
+    }
+
+    document.getElementById('kembaliForm').action = url;
+    document.getElementById('titleKembali').textContent = title;
+    document.getElementById('namaPeminjamKembali').textContent = nama;
+    document.getElementById('kondisi_kembali').value = 'Baik';
+    document.getElementById('denda_kerusakan').value = 0;
+    document.getElementById('catatan_kondisi').value = '';
+    document.getElementById('kembaliModal').style.display = 'flex';
+}
+
+function closeKembaliModal() {
+    document.getElementById('kembaliModal').style.display = 'none';
+}
+
+document.getElementById('kembaliModal').addEventListener('click', function(e) {
+    if (e.target === this) closeKembaliModal();
 });
 </script>
 @endpush

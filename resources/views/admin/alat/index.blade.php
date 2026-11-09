@@ -43,7 +43,7 @@
                 </div>
             </form>
 
-            <!-- Tambah -->
+         
             <a href="{{ route('admin.alat.create') }}" class="btn-add">
                 <span class="material-symbols-outlined">add</span>
                 Tambah Alat

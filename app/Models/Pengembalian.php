@@ -15,6 +15,7 @@ class Pengembalian extends Model
         'kondisi_kembali',
         'denda_terlambat',
         'denda_kerusakan',
+        'catatan_kondisi',
         'total_denda',
         'petugas_id',
     ];
